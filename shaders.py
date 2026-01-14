@@ -30,11 +30,12 @@ in vec3 view_normal;
 in vec3 view_pos;
 out vec4 fragColor;
 
-// Grid line using sin() to avoid mod() discontinuities
-float gridLine(float coord, float spacing) {
+// Grid line using sin() - screen-space width via fwidth
+float gridLine(float coord, float spacing, float thickness) {
     float s = sin(coord * 3.14159265 / spacing);
-    float ds = fwidth(coord) * 3.14159265 / spacing;
-    ds = min(ds, 0.5);
+    float ds = fwidth(coord) * 3.14159265 / spacing * thickness;
+    // Only clamp maximum to prevent explosion at far zoom
+    ds = min(ds, 0.3);
     return 1.0 - smoothstep(0.0, ds, abs(s));
 }
 
@@ -54,24 +55,19 @@ void main() {
     vec3 normal = normalize(view_normal);
     float edge_factor = abs(dot(normal, view_dir));
 
-    // Horizon line
-    float pixels = 4.0;
-    float edge_width = fwidth(edge_factor) * pixels;
-    edge_width = clamp(edge_width, 0.005, 0.1);
-    float horizon_line = 1.0 - smoothstep(0.0, edge_width, edge_factor);
+    // Horizon line - sharp edge using step
+    float horizon_line = 1.0 - step(0.02, edge_factor);
 
-    // Grid lines using sin() - no mod() discontinuities
-    float lat_line = gridLine(lat, 10.0);
-    float lon_line = gridLine(lon, 15.0);
+    // Grid lines - all use same thickness for consistency
+    float lat_line = gridLine(lat, 10.0, 4.0);
+    float lon_line = gridLine(lon, 15.0, 4.0);
+    float equator = gridLine(lat, 180.0, 4.0);
+    float prime_meridian = gridLine(lon, 360.0, 4.0);
+    float anti_meridian = gridLine(lon - 180.0, 360.0, 4.0);
 
-    // Special lines: equator and prime meridian (use same approach as grid)
-    float equator = gridLine(lat, 180.0);  // Only at lat=0
-    float prime_meridian = gridLine(lon, 360.0);  // Only at lon=0
-    float anti_meridian = gridLine(lon - 180.0, 360.0);  // Only at lon=180
-
-    // Combine
+    // Combine - no dimming on cyan
     vec3 col = ocean;
-    col = mix(col, grid_color, max(lat_line, lon_line) * 0.8);
+    col = mix(col, grid_color, max(lat_line, lon_line));
     col = mix(col, equator_color, equator);
     col = mix(col, meridian_color, max(prime_meridian, anti_meridian));
     col = mix(col, horizon_color, horizon_line);
