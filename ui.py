@@ -31,7 +31,7 @@ class HUD:
         )
 
         self.controls_text = Text(
-            text="Mouse: Look | Scroll: Zoom | R: Reset | ESC: Mouse | Q: Quit",
+            text="Mouse: Look | Scroll: Zoom | R: Reset | W: Wireframe | ESC: Mouse | Q: Quit",
             position=(-0.85, -0.45),
             scale=0.7,
             color=color.gray,
@@ -44,9 +44,11 @@ class HUD:
             color=color.cyan,
         )
 
-    def update(self, altitude_km, horizon_dist_km, visible_angle):
+    def update(self, altitude_km, horizon_dist_km, visible_angle, tess_level=None):
         """Update all HUD elements."""
         self.altitude_text.text = f"Altitude: {format_distance(altitude_km)}"
+        if tess_level is not None:
+            self.altitude_text.text += f" | Tess: {tess_level}"
 
         landmark = get_closest_landmark(altitude_km)
         if landmark:

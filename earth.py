@@ -3,7 +3,7 @@
 import math
 from ursina import Entity, Mesh, Shader
 
-from constants import EARTH_RADIUS, EARTH_RADIUS_KM
+from constants import EARTH_RADIUS
 from shaders import VERTEX_SHADER, FRAGMENT_SHADER
 
 
@@ -46,8 +46,11 @@ def create_earth():
         model=mesh,
         shader=shader,
         position=(0, 0, 0),
-        rotation_x=-90,  # Equator under camera
+        rotation_x=-90,
         double_sided=True,
     )
+
+    # For compatibility with app.py that might try to access shader_np
+    earth.shader_np = earth
 
     return earth

@@ -13,7 +13,7 @@ from ursina import (
     mouse,
     scene,
 )
-from panda3d.core import Fog, loadPrcFileData
+from panda3d.core import Fog, loadPrcFileData, Vec3 as PandaVec3, RenderModeAttrib
 
 from constants import EARTH_RADIUS, EARTH_RADIUS_KM, SCALE
 from earth import create_earth
@@ -39,6 +39,7 @@ class EarthCurvatureDemo:
 
         self.camera_pitch = 0
         self.camera_yaw = 0
+        self.wireframe = False
 
         mouse.locked = True
         mouse.visible = False
@@ -111,6 +112,34 @@ class EarthCurvatureDemo:
         angle = math.asin(sin_angle)
         return 2 * (90 - math.degrees(angle))
 
+    def _get_expected_tess_level(self, altitude_units):
+        """Calculate expected tessellation level (mirrors shader logic)."""
+        rel_dist = altitude_units / EARTH_RADIUS
+
+        # Thresholds: 10m, 100m, 1km, 10km, 100km, 1000km
+        if rel_dist < 0.0000016:
+            return 64
+        elif rel_dist < 0.000016:
+            t = (rel_dist - 0.0000016) / 0.0000144
+            return int(64 + (48 - 64) * t)
+        elif rel_dist < 0.00016:
+            t = (rel_dist - 0.000016) / 0.000144
+            return int(48 + (32 - 48) * t)
+        elif rel_dist < 0.0016:
+            t = (rel_dist - 0.00016) / 0.00144
+            return int(32 + (16 - 32) * t)
+        elif rel_dist < 0.016:
+            t = (rel_dist - 0.0016) / 0.0144
+            return int(16 + (8 - 16) * t)
+        elif rel_dist < 0.16:
+            t = (rel_dist - 0.016) / 0.144
+            return int(8 + (4 - 8) * t)
+        elif rel_dist < 1.6:
+            t = (rel_dist - 0.16) / 1.44
+            return int(4 + (2 - 4) * t)
+        else:
+            return 2
+
     def update(self):
         """Called every frame."""
         # Mouse look
@@ -125,7 +154,7 @@ class EarthCurvatureDemo:
             self.camera_yaw = 0
 
         # Clamp minimum distance
-        min_distance = EARTH_RADIUS + 0.0001  # 10m
+        min_distance = EARTH_RADIUS + 0.00001  # 1m
         self.camera_distance = max(min_distance, self.camera_distance)
 
         # Floating origin
@@ -150,17 +179,29 @@ class EarthCurvatureDemo:
 
     def input(self, key):
         """Handle input."""
-        zoom_factor = 0.03
+        zoom_factor = 0.05
 
         if key == "scroll up":
-            self.camera_distance *= (1 - zoom_factor)
+            # Zoom applies to altitude, not total distance
+            altitude = self.camera_distance - EARTH_RADIUS
+            altitude *= (1 - zoom_factor)
+            self.camera_distance = EARTH_RADIUS + altitude
         elif key == "scroll down":
-            self.camera_distance *= (1 + zoom_factor)
+            altitude = self.camera_distance - EARTH_RADIUS
+            altitude *= (1 + zoom_factor)
+            self.camera_distance = EARTH_RADIUS + altitude
         elif key == "escape":
             mouse.locked = not mouse.locked
             mouse.visible = not mouse.locked
         elif key == "q":
             self.app.quit()
+        elif key == "w":
+            # Toggle wireframe mode
+            self.wireframe = not self.wireframe
+            if self.wireframe:
+                self.earth.shader_np.setRenderModeWireframe()
+            else:
+                self.earth.shader_np.setRenderModeFilled()
 
     def run(self):
         """Start the application."""
