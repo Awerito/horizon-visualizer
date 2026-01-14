@@ -102,6 +102,15 @@ class EarthCurvatureDemo:
             in vec3 view_pos;
             out vec4 fragColor;
 
+            // Grid line using sin() to avoid mod() discontinuities
+            float gridLine(float coord, float spacing) {
+                float s = sin(coord * 3.14159265 / spacing);
+                float ds = fwidth(coord) * 3.14159265 / spacing;
+                // Clamp max only to avoid explosion, no minimum
+                ds = min(ds, 0.5);
+                return 1.0 - smoothstep(0.0, ds, abs(s));
+            }
+
             void main() {
                 vec3 ocean = vec3(0.1, 0.2, 0.4);
                 vec3 grid_color = vec3(0.0, 0.8, 0.8);
@@ -119,26 +128,27 @@ class EarthCurvatureDemo:
                 float edge_factor = abs(dot(normal, view_dir));
 
                 // Horizon line: draw red line exactly at the visible edge
-                float edge_width = fwidth(edge_factor) * 3.0;
-                float horizon_line = 1.0 - smoothstep(0.0, edge_width, edge_factor - 0.02);
+                // Width in pixels (roughly), no fixed threshold
+                float pixels = 4.0;
+                float edge_width = fwidth(edge_factor) * pixels;
+                // Clamp to ensure visibility at all zoom levels
+                edge_width = clamp(edge_width, 0.005, 0.1);
+                float horizon_line = 1.0 - smoothstep(0.0, edge_width, edge_factor);
 
                 // Fade out grid lines near the edge (horizon)
                 float line_fade = smoothstep(0.05, 0.2, edge_factor);
 
-                // Line width based on screen-space derivative only (constant screen size)
-                float lat_width = fwidth(lat) * 2.5;
-                float lon_width = fwidth(lon) * 2.5;
+                // Grid lines using sin() - no mod() discontinuities
+                float lat_line = gridLine(lat, 10.0);
+                float lon_line = gridLine(lon, 15.0);
 
-                // Grid lines every 10 degrees latitude, 15 degrees longitude
-                float lat_line = 1.0 - smoothstep(0.0, lat_width, abs(mod(lat + 5.0, 10.0) - 5.0));
-                float lon_line = 1.0 - smoothstep(0.0, lon_width, abs(mod(lon + 7.5, 15.0) - 7.5));
-
-                // Special lines: equator and prime meridian (slightly thicker)
-                float eq_width = lat_width * 2.0;
-                float mer_width = lon_width * 2.0;
-                float equator = 1.0 - smoothstep(0.0, eq_width, abs(lat));
-                float prime_meridian = 1.0 - smoothstep(0.0, mer_width, abs(lon));
-                float anti_meridian = 1.0 - smoothstep(0.0, mer_width, abs(lon - 180.0));
+                // Special lines: equator and prime meridian
+                // Only clamp max to prevent explosion, no minimum
+                float lat_width = min(fwidth(lat) * 2.5, 5.0);
+                float lon_width = min(fwidth(lon) * 2.5, 5.0);
+                float equator = 1.0 - smoothstep(0.0, lat_width * 2.0, abs(lat));
+                float prime_meridian = 1.0 - smoothstep(0.0, lon_width * 2.0, abs(lon));
+                float anti_meridian = 1.0 - smoothstep(0.0, lon_width * 2.0, abs(lon - 180.0));
 
                 // Apply edge fade to grid lines (but not horizon)
                 lat_line *= line_fade;
