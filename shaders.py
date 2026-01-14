@@ -64,13 +64,10 @@ void main() {
     float lat_line = gridLine(lat, 10.0);
     float lon_line = gridLine(lon, 15.0);
 
-    // Special lines: equator and prime meridian
-    // Clamp width to prevent explosion near edges
-    float lat_width = clamp(fwidth(lat) * 2.5, 0.0, 2.0);
-    float lon_width = clamp(fwidth(lon) * 2.5, 0.0, 2.0);
-    float equator = 1.0 - smoothstep(0.0, lat_width * 2.0, abs(lat));
-    float prime_meridian = 1.0 - smoothstep(0.0, lon_width * 2.0, abs(lon));
-    float anti_meridian = 1.0 - smoothstep(0.0, lon_width * 2.0, abs(lon - 180.0));
+    // Special lines: equator and prime meridian (use same approach as grid)
+    float equator = gridLine(lat, 180.0);  // Only at lat=0
+    float prime_meridian = gridLine(lon, 360.0);  // Only at lon=0
+    float anti_meridian = gridLine(lon - 180.0, 360.0);  // Only at lon=180
 
     // Combine
     vec3 col = ocean;
