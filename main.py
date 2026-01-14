@@ -78,20 +78,28 @@ class EarthCurvatureDemo:
             #version 140
             uniform mat4 p3d_ModelViewProjectionMatrix;
             uniform mat4 p3d_ModelMatrix;
+            uniform mat4 p3d_ModelViewMatrix;
             in vec4 p3d_Vertex;
+            in vec3 p3d_Normal;
             in vec2 p3d_MultiTexCoord0;
             out vec2 uv;
             out vec3 world_pos;
+            out vec3 view_normal;
+            out vec3 view_pos;
             void main() {
                 gl_Position = p3d_ModelViewProjectionMatrix * p3d_Vertex;
                 uv = p3d_MultiTexCoord0;
                 world_pos = (p3d_ModelMatrix * p3d_Vertex).xyz;
+                view_normal = mat3(p3d_ModelViewMatrix) * p3d_Normal;
+                view_pos = (p3d_ModelViewMatrix * p3d_Vertex).xyz;
             }
             """,
             fragment="""
             #version 140
             in vec2 uv;
             in vec3 world_pos;
+            in vec3 view_normal;
+            in vec3 view_pos;
             out vec4 fragColor;
 
             void main() {
@@ -99,40 +107,62 @@ class EarthCurvatureDemo:
                 vec3 grid_color = vec3(0.0, 0.8, 0.8);
                 vec3 equator_color = vec3(1.0, 1.0, 0.0);
                 vec3 meridian_color = vec3(1.0, 0.5, 0.0);
+                vec3 horizon_color = vec3(1.0, 0.0, 0.0);
 
                 // Convert UV to lat/lon in degrees
                 float lon = uv.x * 360.0;
                 float lat = (uv.y - 0.5) * 180.0;
 
-                // Adaptive line width - minimum width to avoid moiré
-                float lat_width = max(fwidth(lat) * 3.0, 0.3);
-                float lon_width = max(fwidth(lon) * 3.0, 0.3);
+                // Calculate edge factor based on view angle
+                vec3 view_dir = normalize(-view_pos);
+                vec3 normal = normalize(view_normal);
+                float edge_factor = abs(dot(normal, view_dir));
+
+                // Horizon line: draw red line exactly at the visible edge
+                float edge_width = fwidth(edge_factor) * 3.0;
+                float horizon_line = 1.0 - smoothstep(0.0, edge_width, edge_factor - 0.02);
+
+                // Fade out grid lines near the edge (horizon)
+                float line_fade = smoothstep(0.05, 0.2, edge_factor);
+
+                // Line width based on screen-space derivative only (constant screen size)
+                float lat_width = fwidth(lat) * 2.5;
+                float lon_width = fwidth(lon) * 2.5;
 
                 // Grid lines every 10 degrees latitude, 15 degrees longitude
                 float lat_line = 1.0 - smoothstep(0.0, lat_width, abs(mod(lat + 5.0, 10.0) - 5.0));
                 float lon_line = 1.0 - smoothstep(0.0, lon_width, abs(mod(lon + 7.5, 15.0) - 7.5));
 
-                // Special lines: equator and prime meridian (thicker)
-                float eq_width = max(lat_width * 2.0, 0.5);
-                float mer_width = max(lon_width * 2.0, 0.5);
+                // Special lines: equator and prime meridian (slightly thicker)
+                float eq_width = lat_width * 2.0;
+                float mer_width = lon_width * 2.0;
                 float equator = 1.0 - smoothstep(0.0, eq_width, abs(lat));
                 float prime_meridian = 1.0 - smoothstep(0.0, mer_width, abs(lon));
                 float anti_meridian = 1.0 - smoothstep(0.0, mer_width, abs(lon - 180.0));
+
+                // Apply edge fade to grid lines (but not horizon)
+                lat_line *= line_fade;
+                lon_line *= line_fade;
+                equator *= line_fade;
+                prime_meridian *= line_fade;
+                anti_meridian *= line_fade;
 
                 // Combine
                 vec3 col = ocean;
                 col = mix(col, grid_color, max(lat_line, lon_line) * 0.8);
                 col = mix(col, equator_color, equator);
                 col = mix(col, meridian_color, max(prime_meridian, anti_meridian));
+                col = mix(col, horizon_color, horizon_line);
 
                 fragColor = vec4(col, 1.0);
             }
             """,
         )
 
-        # Create sphere mesh with UVs
+        # Create sphere mesh with UVs and normals
         subdivisions = 256  # Higher resolution for smooth edges
         vertices = []
+        normals = []
         uvs = []
         triangles = []
 
@@ -144,6 +174,7 @@ class EarthCurvatureDemo:
                 y = math.sin(lat)
                 z = math.cos(lat) * math.sin(lon)
                 vertices.append((x * EARTH_RADIUS, y * EARTH_RADIUS, z * EARTH_RADIUS))
+                normals.append((x, y, z))  # Normal is just the unit vector for a sphere
                 uvs.append((j / subdivisions, i / subdivisions))
 
         for i in range(subdivisions):
@@ -155,70 +186,22 @@ class EarthCurvatureDemo:
                 triangles.append((p1, p2, p3))
                 triangles.append((p2, p4, p3))
 
-        mesh = Mesh(vertices=vertices, triangles=triangles, uvs=uvs)
+        mesh = Mesh(vertices=vertices, triangles=triangles, uvs=uvs, normals=normals)
         self.earth = Entity(
             model=mesh,
             shader=grid_shader,
             position=(0, 0, 0),
             rotation_x=-90,  # Rotate so equator is under camera (on Y axis)
+            double_sided=True,
         )
 
     def setup_horizon_circle(self):
-        """Create horizon circle visualization."""
-        from ursina import Mesh
-
-        # Create circle with many segments
-        self.horizon_segments = 64
-        vertices = []
-        for i in range(self.horizon_segments + 1):
-            angle = 2 * math.pi * i / self.horizon_segments
-            vertices.append((math.cos(angle), 0, math.sin(angle)))
-
-        # Lines connecting vertices
-        triangles = []
-        for i in range(self.horizon_segments):
-            triangles.append((i, i + 1, i))  # Degenerate triangle = line
-
-        self.horizon_circle = Entity(
-            model=Mesh(vertices=vertices, triangles=triangles, mode="line", thickness=4),
-            color=color.red,
-            visible=True,
-            unlit=True,
-        )
-
-        self.radial_lines = []  # Disabled for now
+        """Horizon is now drawn in the shader - this is kept for compatibility."""
+        self.horizon_visible = True
 
     def update_horizon_circle(self):
-        """Update horizon circle based on camera position."""
-        altitude = self.get_altitude_km()
-        if altitude <= 0:
-            self.horizon_circle.visible = False
-            for line in self.radial_lines:
-                line.visible = False
-            return
-
-        self.horizon_circle.visible = True
-
-        # Calculate horizon angle (angle from center of Earth to horizon)
-        r = EARTH_RADIUS_KM
-        h = altitude
-        # Angle from Earth center to horizon point
-        horizon_angle = math.acos(r / (r + h))
-
-        # Radius of horizon circle on Earth surface
-        horizon_radius = EARTH_RADIUS * math.sin(horizon_angle)
-
-        # Y position of horizon circle center (camera is on Y axis now)
-        horizon_y = EARTH_RADIUS * math.cos(horizon_angle)
-
-        # Position circle: horizontal plane at horizon_y height
-        self.horizon_circle.scale = (horizon_radius, 1, horizon_radius)
-        self.horizon_circle.position = (0, horizon_y, 0)
-        self.horizon_circle.rotation_x = 0  # Flat horizontal circle
-
-        # Radial lines disabled
-        for line in self.radial_lines:
-            line.visible = False
+        """Horizon is now drawn in the shader - nothing to update."""
+        pass
 
     def setup_camera(self):
         """Initialize camera at Moon distance."""
@@ -226,7 +209,7 @@ class EarthCurvatureDemo:
         camera.position = (0, 0, -self.camera_distance)
         camera.look_at(self.earth)
         camera.fov = 60
-        camera.clip_plane_near = 0.0001  # Allow seeing very close surfaces
+        # Dynamic clip planes set in update() based on altitude
 
         # Atmospheric fog
         from panda3d.core import Fog
@@ -258,7 +241,7 @@ class EarthCurvatureDemo:
         )
 
         self.controls_text = Text(
-            text="Mouse: Look | Scroll: Zoom | H: Horizon | R: Reset | ESC: Mouse | Q: Quit",
+            text="Mouse: Look | Scroll: Zoom | R: Reset | ESC: Mouse | Q: Quit",
             position=(-0.85, -0.45),
             scale=0.7,
             color=color.gray,
@@ -273,12 +256,8 @@ class EarthCurvatureDemo:
 
     def get_altitude_km(self):
         """Calculate current altitude above Earth surface in km."""
-        dist = math.sqrt(
-            camera.position.x ** 2
-            + camera.position.y ** 2
-            + camera.position.z ** 2
-        )
-        altitude_units = dist - EARTH_RADIUS
+        # With floating origin, use camera_distance directly
+        altitude_units = self.camera_distance - EARTH_RADIUS
         return altitude_units * SCALE
 
     def update_fog(self):
@@ -359,14 +338,40 @@ class EarthCurvatureDemo:
         min_distance = EARTH_RADIUS + 0.0001  # 10m
         self.camera_distance = max(min_distance, self.camera_distance)
 
-        # Camera ABOVE Earth surface (on Y axis, like standing on north pole)
-        # Position: directly above Earth center at current altitude
-        camera.position = Vec3(0, self.camera_distance, 0)
+        # FLOATING ORIGIN: Camera always at (0,0,0), Earth moves down
+        # This avoids float precision issues at large distances
+        altitude_units = self.camera_distance - EARTH_RADIUS
+
+        camera.position = Vec3(0, 0, 0)
+        # Move Earth so its SURFACE is at -altitude_units (not center)
+        self.earth.position = Vec3(0, -(altitude_units + EARTH_RADIUS), 0)
+
+        # Dynamic clip planes based on altitude
+        # Keep far/near ratio under 100,000 for good depth precision
+        altitude_km = altitude_units * SCALE
+        if altitude_km < 1:
+            # 1m to 200km (horizon ~5km at 2m, but allow looking up)
+            camera.clip_plane_near = 0.00001  # 1m
+            camera.clip_plane_far = 2  # 200km
+        elif altitude_km < 100:
+            # 10m to 2000km
+            camera.clip_plane_near = 0.0001  # 10m
+            camera.clip_plane_far = 20  # 2000km
+        elif altitude_km < 1000:
+            # 100m to 20000km (Earth diameter)
+            camera.clip_plane_near = 0.001  # 100m
+            camera.clip_plane_far = 200  # 20000km
+        elif altitude_km < 50000:
+            # 1km to 200000km
+            camera.clip_plane_near = 0.01  # 1km
+            camera.clip_plane_far = 2000  # 200000km
+        else:
+            # 10km to 1000000km (past Moon)
+            camera.clip_plane_near = 0.1  # 10km
+            camera.clip_plane_far = 10000  # 1000000km
 
         # Orientation: standing on surface, ground is DOWN (-Y), horizon is horizontal
-        # pitch 0 = look at horizon, pitch +90 = look at sky, pitch -90 = look at ground
-        # yaw = rotate around (look at different parts of horizon)
-        camera.rotation_x = 90 + self.camera_pitch  # 90 to look at horizon, not at space
+        camera.rotation_x = 90 + self.camera_pitch
         camera.rotation_y = self.camera_yaw
         camera.rotation_z = 0
 
@@ -418,10 +423,8 @@ class EarthCurvatureDemo:
             mouse.locked = not mouse.locked
             mouse.visible = not mouse.locked
         elif key == "h":
-            # Toggle horizon visualization
-            self.horizon_circle.visible = not self.horizon_circle.visible
-            for line in self.radial_lines:
-                line.visible = self.horizon_circle.visible
+            # Toggle horizon visualization (now in shader - could add uniform later)
+            pass
         elif key == "q":
             self.app.quit()
 
