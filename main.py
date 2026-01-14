@@ -127,16 +127,11 @@ class EarthCurvatureDemo:
                 vec3 normal = normalize(view_normal);
                 float edge_factor = abs(dot(normal, view_dir));
 
-                // Horizon line: draw red line exactly at the visible edge
-                // Width in pixels (roughly), no fixed threshold
+                // Horizon line
                 float pixels = 4.0;
                 float edge_width = fwidth(edge_factor) * pixels;
-                // Clamp to ensure visibility at all zoom levels
                 edge_width = clamp(edge_width, 0.005, 0.1);
                 float horizon_line = 1.0 - smoothstep(0.0, edge_width, edge_factor);
-
-                // Fade out grid lines near the edge (horizon)
-                float line_fade = smoothstep(0.05, 0.2, edge_factor);
 
                 // Grid lines using sin() - no mod() discontinuities
                 float lat_line = gridLine(lat, 10.0);
@@ -149,13 +144,6 @@ class EarthCurvatureDemo:
                 float equator = 1.0 - smoothstep(0.0, lat_width * 2.0, abs(lat));
                 float prime_meridian = 1.0 - smoothstep(0.0, lon_width * 2.0, abs(lon));
                 float anti_meridian = 1.0 - smoothstep(0.0, lon_width * 2.0, abs(lon - 180.0));
-
-                // Apply edge fade to grid lines (but not horizon)
-                lat_line *= line_fade;
-                lon_line *= line_fade;
-                equator *= line_fade;
-                prime_meridian *= line_fade;
-                anti_meridian *= line_fade;
 
                 // Combine
                 vec3 col = ocean;
