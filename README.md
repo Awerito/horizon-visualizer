@@ -1,148 +1,99 @@
 # Earth Curvature Visualization
 
-An interactive 3D visualization exploring how Earth's curvature appears at
-different altitudes.
+An interactive 3D visualization for exploring how Earth's curvature works (and
+why almost everyone gets it wrong).
 
-## What This Demonstrates
+## The Thing Everyone Gets Wrong
 
-There's a persistent misunderstanding in debates about Earth's shape regarding
-"curvature." Many people expect to see an obvious curve at ground level, and
-when they don't, they conclude the Earth must be flat. This visualization helps
-illustrate why that expectation is mistaken.
+Here's the fun part: both flat-earthers AND globe-earthers usually
+misunderstand what "seeing the curvature" actually means.
 
-### The Horizon Paradox
+**The common mistake:** People think the curve goes "downward" - like you're
+looking at the edge of a bowl and should see it bending away from you.
 
-When you stand on Earth's surface, the horizon appears perfectly flat. This
-isn't evidence of a flat Earth—it's a consequence of geometry:
+**The actual geometry:** The horizon is a CIRCLE around you. The curve doesn't
+go "down", it goes "toward you" - it's the circle closing on itself. If the
+curve went "downward", we'd be living on a cylinder, not a sphere.
 
-- **You're standing on a circle, not a plane.** At any point on a sphere, you
-can see in all directions until your line of sight becomes tangent to the
-surface. This creates a circular horizon around you.
+Think about it: from the Moon, does Earth's curve go "down"? Obviously not.
+You see a full circle. The curve goes in ALL directions, closing into itself.
+You can't form a circle if the curve only goes "down".
 
-- **The circle is enormous relative to you.** At sea level, the horizon is
-about 5 km away in every direction. You're at the center of a ~30 km diameter
-circle. Any arc of a circle this large appears straight to human perception.
+## So Where Does The "Drop" Come From?
 
-- **The horizon drops as you rise.** On a flat plane, the horizon would always
-stay at eye level no matter how high you go. On a sphere, the horizon drops
-below eye level as you gain altitude—the tangent point moves further away and
-lower. This is measurable and observable.
+When you're at ground level, you're eye-level with the horizon circle - you
+see it edge-on, so it looks like a straight line.
 
-- **The visible area expands with altitude.** At sea level, you see a tiny
-patch. From aircraft altitude (~12 km), you can see about 391 km to the
-horizon. From the ISS (~400 km), you see a significant portion of Earth. But
-even from the Moon's distance, you can never see more than half.
+When you go up, you start seeing that circle FROM ABOVE. You're still looking
+toward its edge, but now at an angle. The "drop" you see at the edges of your
+vision isn't the Earth "curving down" - it's what happens when you look at a
+disk from above. The edges appear lower than the center.
 
-### What You Can Observe
+## The Math
 
-| Altitude | Horizon Distance | Visible Arc | Notes |
-|----------|-----------------|-------------|-------|
-| Sea level (1.7m) | ~5 km | 0.08° | Horizon appears flat |
-| Burj Khalifa (828m) | ~103 km | 1.8° | Still appears flat |
-| Commercial aircraft (12 km) | ~391 km | 7° | Curvature barely perceptible |
-| Edge of space (100 km) | ~1,134 km | 20° | Curvature becomes visible |
-| ISS (400 km) | ~2,294 km | 39° | Clear curvature |
-| GPS satellites (20,200 km) | ~12,756 km | 151° | See most of a hemisphere |
-| Moon (384,400 km) | ~12,756 km | 179° | Nearly half of Earth visible |
+When you're at height $h$, the horizon sits at a "dip angle" below horizontal:
 
-### A Note on Belief
+$$\theta_{dip} = \arccos\left(\frac{R}{R + h}\right)$$
 
-This visualization doesn't aim to "prove" anything. Those determined to
-disbelieve will find ways to dismiss any evidence—that's the nature of
-motivated reasoning. This is simply an educational toy for those curious about
-the geometry involved.
+Where $R$ = Earth's radius (6,371 km). See [derivation](docs/dip_angle_derivation.md).
+
+The horizon also appears to **curve down at the edges** of your field of view
+(perspective projection makes the sides appear lower than the center). The math
+for this is more involved—see [Walter Bislins' derivation][bislins-drop] for
+the complete formulas, and his [Globe Perspective App][bislins-app] for an
+interactive visualization.
+
+[bislins-drop]: https://walter.bislins.ch/bloge/index.asp?page=Calculating+left-right+Horizon+Drop
+[bislins-app]: https://walter.bislins.ch/bloge/index.asp?page=Perspective+on+a+Globe
+
+## What The Numbers Actually Say
+
+| Altitude | Dip Angle | Verdict |
+|----------|-----------|---------|
+| Sea level (1.7 m) | 0.04° | Invisible. Not even close. |
+| Burj Khalifa (828 m) | 0.9° | Still nothing. |
+| Commercial flight (12 km) | 3.5° | Barely perceptible, lost in window distortion |
+| Felix Baumgartner (35 km) | 6° | Getting there. Subtle but real. |
+| Edge of space (100 km) | 10° | Visible. You'd notice. |
+| ISS (400 km) | 20° | Clear. Definitely see the arc. |
+
+**The 12 km problem:** At commercial flight altitude, the dip is only 3.5°.
+Window distortion, atmospheric refraction, and aircraft tilt all introduce
+errors of 1-2°. So arguing "I can see it" vs "I can't see it" is arguing about
+noise. Neither side wins here.
+
+**Note:** The "curve" you see depends on your field of view. The wider the FOV,
+the more pronounced the curve appears. From very high up (like the Moon), you
+see the entire Earth disk—at that point it's obviously round.
+
+## What This Is
+
+A toy for exploring geometry.
 
 ## Controls
 
 | Key/Action | Function |
 |------------|----------|
+| Scroll wheel | Change altitude (zoom) |
 | Mouse | Look around |
-| Scroll wheel | Zoom in/out |
 | R | Reset to Moon distance |
 | W | Toggle wireframe mode |
 | ESC | Toggle mouse capture |
 | Q | Quit |
 
-## Technical Implementation
-
-This project turned out to be a surprisingly challenging graphics programming
-exercise. Rendering a planet at scales from 1 meter to 400,000 km reveals
-problems you'd never encounter in typical game development.
-
-### The Scale Problem
-
-Earth's radius is 6,371 km. Representing this while also showing detail at
-human scale (1-2 meters) means dealing with a dynamic range of about 10^7.
-Standard floating-point precision breaks down across these scales.
-
-**Solution:** Floating origin—the camera stays at (0,0,0) and the Earth moves
-relative to it, keeping all calculations in a numerically stable range near the
-origin.
-
-### Depth Buffer Precision
-
-Standard depth buffers use fixed precision distributed logarithmically. When
-your scene spans from 1 meter to millions of kilometers, you get severe
-z-fighting (flickering surfaces).
-
-**Solution:** Dynamic clip planes that adjust based on altitude, keeping the
-near/far ratio reasonable at each scale.
-
-### The Grid Line Anti-Aliasing Nightmare
-
-This was the hardest problem. Drawing latitude/longitude grid lines seems
-simple—until you try to make them look consistent at all zoom levels.
-
-**The problem:** Screen-space anti-aliasing uses `fwidth()` to compute how fast
-texture coordinates change across a pixel. At triangle edges, this computation
-becomes unstable. With a `sin()`-based grid function, these errors get
-amplified proportionally to the frequency.
-
-Lines spaced at 180° (equator) looked fine because `sin()` oscillates
-slowly—derivative errors stay small. Lines spaced at 10° looked broken and
-dashed because `sin()` oscillates 18x faster, amplifying the same errors by
-18x.
-
-**Solution:** Replace `sin()` with `fract()` for distance calculation. Instead
-of:
-```glsl
-float s = sin(coord * PI / spacing);  // Oscillates, amplifies errors
-```
-Use:
-```glsl
-float dist = abs(fract(coord/spacing - 0.5) - 0.5) * spacing;  // Linear, stable
-```
-
-The `fract()` approach computes actual distance to the nearest grid line (a
-sawtooth wave) rather than a sine wave. The derivative is constant (1/spacing)
-rather than oscillating, so `fwidth()` errors don't get amplified.
-
-### Geometry Limitations
-
-At very close zoom (< 1 km altitude), the 256-subdivision mesh becomes visible
-as individual triangles. The grid lines still render, but you can see the
-triangular mesh structure. Proper tessellation shaders could add geometry
-dynamically, but that's a deeper rabbit hole.
-
-## Requirements
-
-- Python 3.8+
-- Ursina engine (`pip install ursina`)
-
 ## Running
 
 ```bash
+pip install ursina
 python main.py
 ```
 
-## Files
+## Technical Notes
 
-- `main.py` - Entry point
-- `app.py` - Main application class, camera controls, input handling
-- `earth.py` - Sphere mesh generation
-- `shaders.py` - GLSL vertex and fragment shaders for grid rendering
-- `ui.py` - HUD elements
-- `constants.py` - Scale factors and landmark definitions
+Rendering a planet at scales from 1 meter to 400,000 km breaks normal graphics
+assumptions (z-fighting, float precision). Fixed with floating origin and
+dynamic clip planes. Grid lines use `fract()` instead of `sin()` to keep
+anti-aliasing stable across zoom levels.
 
 ## License
 
