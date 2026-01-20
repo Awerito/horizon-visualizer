@@ -17,7 +17,7 @@ from panda3d.core import Fog, loadPrcFileData, Vec3 as PandaVec3, RenderModeAttr
 
 from constants import EARTH_RADIUS, EARTH_RADIUS_KM, SCALE
 from earth import create_earth
-from ui import HUD
+from ui import HUD, Minimap
 
 
 class EarthCurvatureDemo:
@@ -34,6 +34,7 @@ class EarthCurvatureDemo:
 
         self.earth = create_earth()
         self.hud = HUD()
+        self.minimap = Minimap()
         self._setup_camera()
         self._setup_fog()
 
@@ -172,10 +173,11 @@ class EarthCurvatureDemo:
 
         self._update_fog(altitude_km)
 
-        # Update HUD
+        # Update HUD and minimap
         horizon_dist = self._calculate_horizon_distance(altitude_km)
         visible_angle = self._calculate_visible_angle(altitude_km)
         self.hud.update(altitude_km, horizon_dist, visible_angle)
+        self.minimap.update(altitude_km)
 
     def input(self, key):
         """Handle input."""
