@@ -117,43 +117,43 @@ class Minimap:
     """Minimap showing observer position and visible horizon from above."""
 
     def __init__(self):
-        self.center_x = 0.82
-        self.center_y = 0.38
-        self.size = 0.12
+        self.center_x = 0.75
+        self.center_y = 0.35
+        self.size = 0.11
 
-        # Background gris oscuro (borde) - más atrás
+        # Background border
         self.background = Entity(
             parent=camera.ui,
             model=create_circle_mesh(),
-            color=color.rgb(40, 40, 40),
-            scale=self.size * 1.1,
+            color=color.rgb(60, 60, 60),
+            scale=self.size * 1.08,
             position=(self.center_x, self.center_y, 4),
         )
 
-        # Tierra completa (gris medio - lo que NO puedes ver)
+        # Full Earth (gray - what you can't see)
         self.earth_circle = Entity(
             parent=camera.ui,
             model=create_circle_mesh(),
-            color=color.rgb(80, 80, 80),
+            color=color.rgb(100, 100, 100),
             scale=self.size,
             position=(self.center_x, self.center_y, 3),
         )
 
-        # Horizonte visible (azul brillante - lo que SÍ puedes ver)
+        # Visible horizon (cyan - what you can see)
         self.horizon_circle = Entity(
             parent=camera.ui,
             model=create_circle_mesh(),
-            color=color.rgb(0, 150, 255),
+            color=color.rgb(0, 200, 255),
             scale=self.size * 0.1,
             position=(self.center_x, self.center_y, 2),
         )
 
-        # Observador (blanco pequeño) - más adelante
+        # Observer (small white dot)
         self.observer = Entity(
             parent=camera.ui,
             model=create_circle_mesh(),
             color=color.white,
-            scale=0.008,
+            scale=0.006,
             position=(self.center_x, self.center_y, 1),
         )
 
@@ -162,12 +162,10 @@ class Minimap:
         r = EARTH_RADIUS_KM
         h = max(altitude_km, 0.001)
 
-        # El horizonte visible como fracción de la Tierra
-        # A mayor altitud, ves más de la Tierra
-        # cos(theta) = sqrt(1 - (R/(R+h))^2) = sqrt(2Rh + h^2) / (R+h)
+        # Horizon radius as fraction of Earth
+        # cos(theta) = sqrt(1 - (R/(R+h))^2)
         sin_theta = r / (r + h)
         cos_theta = math.sqrt(1 - sin_theta * sin_theta)
 
-        # Escala del horizonte relativa al tamaño de la Tierra
         horizon_scale = cos_theta * self.size
         self.horizon_circle.scale = horizon_scale
